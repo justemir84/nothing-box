@@ -7,7 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -78,10 +80,25 @@ fun HeroBanner(movie: TmdbMovie?, navController: NavController) {
             Text(movie?.displayTitle ?: "CineMax", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Text(movie?.year ?: "", color = Color(0xFFCCCCCC), fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { movie?.id?.let { navController.navigate("detail/$it") } },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB829DD))
-            ) { Text("İzle", color = Color.White) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { movie?.id?.let { navController.navigate("detail/$it") } },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                    shape = androidx.compose.foundation.shape.CircleShape
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "İzle", tint = Color.Black)
+                    Spacer(Modifier.width(4.dp))
+                    Text("İzle", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { },
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Kaydet", tint = Color.White)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Kaydet", color = Color.White)
+                }
+            }
         }
     }
 }
