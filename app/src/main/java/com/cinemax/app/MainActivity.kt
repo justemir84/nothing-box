@@ -46,16 +46,17 @@ fun CineMaxApp() {
         composable("home") { HomeScreen(navController) }
         composable("saved") { SavedScreen(navController) }
         composable("search") { SearchScreen(navController) }
-        composable("detail/{tmdbId}") { backStack ->
+        composable("detail/{mediaType}/{tmdbId}") { backStack ->
+            val type = backStack.arguments?.getString("mediaType") ?: "movie"
             val id = backStack.arguments?.getString("tmdbId") ?: ""
-            DetailScreen(tmdbId = id, navController = navController)
+            DetailScreen(mediaType = type, tmdbId = id, navController = navController)
         }
         composable(
-            route = "player?url={url}",
-            arguments = listOf(navArgument("url") { type = NavType.StringType })
+            route = "player?path={path}",
+            arguments = listOf(navArgument("path") { type = NavType.StringType })
         ) { backStack ->
-            val url = backStack.arguments?.getString("url") ?: ""
-            PlayerScreen(streamUrl = url, navController = navController)
+            val path = backStack.arguments?.getString("path") ?: ""
+            PlayerScreen(vidlyPath = path, navController = navController)
         }
     }
 }

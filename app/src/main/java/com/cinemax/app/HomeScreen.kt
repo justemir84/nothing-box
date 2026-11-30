@@ -1,143 +1,412 @@
 package com.cinemax.app
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(navController: NavController) {
     var movies by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
     var tvShows by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
-    val scope = rememberCoroutineScope()
+    var popularMovies by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
+    var popularTv by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
+
+    var drawerOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
     LaunchedEffect(Unit) {
-        scope.launch {
-            try { movies = RetrofitClient.tmdb.trendingMovies(TmdbConfig.API_KEY).results } catch (_: Exception) {}
-            try { tvShows = RetrofitClient.tmdb.trendingTv(TmdbConfig.API_KEY).results } catch (_: Exception) {}
+        try {
+            movies = RetrofitClient.tmdb.trendingMovies(TmdbConfig.API_KEY).results
+        } catch (e: Exception) {
+            android.util.Log.e("CineMax", "trendingMovies failed", e)
+        }
+        try {
+            tvShows = RetrofitClient.tmdb.trendingTv(TmdbConfig.API_KEY).results
+        } catch (e: Exception) {
+            android.util.Log.e("CineMax", "trendingTv failed", e)
+        }
+        try {
+            popularMovies = RetrofitClient.tmdb.popularMovies(TmdbConfig.API_KEY).results
+        } catch (e: Exception) {
+            android.util.Log.e("CineMax", "popularMovies failed", e)
+        }
+        try {
+            popularTv = RetrofitClient.tmdb.popularTv(TmdbConfig.API_KEY).results
+        } catch (e: Exception) {
+            android.util.Log.e("CineMax", "popularTv failed", e)
         }
     }
 
-    Scaffold(
-        containerColor = Color(0xFF0A0A0A),
-        bottomBar = { BottomNavBar(navController) }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 80.dp)
-        ) {
-            item {
-                HeroBanner(movie = movies.firstOrNull(), navController = navController)
+    val heroItems = remember(movies, tvShows) {
+        (movies + tvShows)
+            .filter { it.backdrop_path != null }
+            .distinctBy { "${it.mediaType}-${it.id}" }
+            .take(5)
+    }
+
+    val forYou = remember(movies, tvShows) {
+        (tvShows + movies)
+            .distinctBy { "${it.mediaType}-${it.id}" }
+            .take(12)
+    }
+
+    val continueWatching = remember(movies, tvShows) {
+        (movies.drop(3) + tvShows.drop(3))
+            .distinctBy { "${it.mediaType}-${it.id}" }
+            .take(10)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        CineMaxScaffold(currentRoute = "home", navController = navController) { _ ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 100.dp)
+            ) {
+                item {
+                    HeroSection(
+                        heroItems = heroItems,
+                        navController = navController,
+                        onMenu = { drawerOpen = true }
+                    )
+                }
+
+                if (forYou.isNotEmpty()) {
+                    item { SectionHeader("Sizin İçin Önerilenler") }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(forYou, key = { "${it.mediaType}-${it.id}" }) { movie ->
+                                LandscapeCard(movie = movie, navController = navController)
+                            }
+                        }
+                    }
+                }
+
+                if (continueWatching.isNotEmpty()) {
+                    item { SectionHeader("İzlemeye Devam Edin") }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(
+                                continueWatching,
+                                key = { "devam-${it.mediaType}-${it.id}" }
+                            ) { movie ->
+                                val progress = 0.25f + (movie.id % 55) / 100f
+                                LandscapeCard(
+                                    movie = movie,
+                                    navController = navController,
+                                    progress = progress
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (tvShows.isNotEmpty()) {
+                    item { SectionHeader("Trend Diziler") }
+                    item {
+                        PosterRow(items = tvShows, navController = navController)
+                    }
+                }
+
+                if (popularMovies.isNotEmpty()) {
+                    item { SectionHeader("Popüler Filmler") }
+                    item {
+                        PosterRow(items = popularMovies, navController = navController)
+                    }
+                }
+
+                if (popularTv.isNotEmpty()) {
+                    item { SectionHeader("Yeni Çıkanlar") }
+                    item {
+                        PosterRow(items = popularTv, navController = navController)
+                    }
+                }
+
+                if (forYou.isEmpty()) {
+                    item { HomeLoadingRow() }
+                }
             }
-            item { SectionRow(title = "Trend Filmler", items = movies, navController = navController) }
-            item { SectionRow(title = "Popüler Diziler", items = tvShows, navController = navController) }
+        }
+
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = fadeIn(tween(130)),
+            exit = fadeOut(tween(130))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.96f),
+                                0.42f to Color.Black.copy(alpha = 0.92f),
+                                0.72f to Color.Black.copy(alpha = 0.78f),
+                                1.0f to Color.Black.copy(alpha = 0.56f)
+                            )
+                        )
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { }
+            ) {
+                MaxDrawer(
+                    onClose = { drawerOpen = false },
+                    onNavigate = { route ->
+                        drawerOpen = false
+                        navController.navigate(route)
+                    }
+                )
+            }
         }
     }
 }
 
 @Composable
-fun HeroBanner(movie: TmdbMovie?, navController: NavController) {
+private fun HeroSection(
+    heroItems: List<TmdbMovie>,
+    navController: NavController,
+    onMenu: () -> Unit
+) {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val heroHeight = (screenHeight * 0.72f).coerceIn(460.dp, 640.dp)
+    val pagerState = rememberPagerState(pageCount = { heroItems.size.coerceAtLeast(1) })
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(420.dp)
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A0A3A), Color(0xFF0A0A0A))))
+            .height(heroHeight)
+            .background(Color.Black)
     ) {
-        if (movie?.backdrop_path != null) {
-            AsyncImage(
-                model = TmdbConfig.IMAGE_BASE + "w1280" + movie.backdrop_path,
-                contentDescription = movie.displayTitle,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+        if (heroItems.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF1B1B1B), Color.Black)
+                        )
+                    )
             )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 60.dp)
+            ) {
+                Text(
+                    text = "CineMax",
+                    color = Color.White,
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Black,
+                    lineHeight = 44.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Filmler ve diziler yükleniyor…",
+                    color = MaxColors.TextSecondary,
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                HeroPage(movie = heroItems[page], navController = navController)
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                repeat(heroItems.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 7.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) Color.White else Color.White.copy(alpha = 0.35f)
+                            )
+                    )
+                }
+            }
         }
+
+        MaxTopBar(onMenu = onMenu)
+    }
+}
+
+@Composable
+private fun HeroPage(movie: TmdbMovie, navController: NavController) {
+    val saved = Watchlist.contains(movie)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = movie.backdrop_path?.let { TmdbConfig.IMAGE_BASE + "w1280" + it },
+            contentDescription = movie.displayTitle,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.55f),
+                        0.34f to Color.Transparent,
+                        0.66f to Color.Black.copy(alpha = 0.45f),
+                        1f to Color.Black
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(24.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 46.dp)
         ) {
-            Text(movie?.displayTitle ?: "CineMax", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text(movie?.year ?: "", color = Color(0xFFCCCCCC), fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { movie?.id?.let { navController.navigate("detail/$it") } },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                    shape = androidx.compose.foundation.shape.CircleShape
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "İzle", tint = Color.Black)
-                    Spacer(Modifier.width(4.dp))
-                    Text("İzle", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = { },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Kaydet", tint = Color.White)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Kaydet", color = Color.White)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "CineMax",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "ORİJİNAL",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.6.sp
+                )
             }
-        }
-    }
-}
 
-@Composable
-fun SectionRow(title: String, items: List<TmdbMovie>, navController: NavController) {
-    Column(modifier = Modifier.padding(vertical = 12.dp)) {
-        Text(
-            text = title,
-            color = Color.White,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(items) { movie ->
-                Column(
+            Spacer(Modifier.height(2.dp))
+
+            Text(
+                text = movie.displayTitle,
+                color = Color.White,
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 42.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetaBadge("HD")
+                Text(
+                    text = movie.metaLine,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Şimdi İzle",
+                    tint = Color.White,
                     modifier = Modifier
-                        .width(140.dp)
-                        .clickable { navController.navigate("detail/${movie.id}") }
+                        .size(28.dp)
+                        .clickable {
+                            navController.navigate("detail/${movie.mediaType}/${movie.id}")
+                        }
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Şimdi İzle",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        navController.navigate("detail/${movie.mediaType}/${movie.id}")
+                    }
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { Watchlist.toggle(movie) },
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    AsyncImage(
-                        model = movie.poster_path?.let { TmdbConfig.IMAGE_BASE + "w342" + it },
-                        contentDescription = movie.displayTitle,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .width(140.dp)
-                            .height(210.dp)
-                            .background(Color(0xFF1F1F1F))
-                    )
-                    Text(
-                        text = movie.displayTitle,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        maxLines = 2,
-                        modifier = Modifier.padding(top = 4.dp)
+                    Icon(
+                        imageVector = if (saved) Icons.Filled.Check else Icons.Filled.Add,
+                        contentDescription = if (saved) "Listemden çıkar" else "Listeme ekle",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
@@ -146,80 +415,85 @@ fun SectionRow(title: String, items: List<TmdbMovie>, navController: NavControll
 }
 
 @Composable
-fun BottomNavBar(navController: NavController) {
-    NavigationBar(containerColor = Color(0xFF0A0A0A)) {
-        NavigationBarItem(
-            selected = false,
-            onClick = { navController.navigate("home") },
-            icon = { Icon(Icons.Filled.Home, contentDescription = "Home", tint = Color.White) },
-            label = null
-        )
-        NavigationBarItem(
-            selected = false,
-            onClick = { navController.navigate("saved") },
-            icon = { Icon(Icons.Filled.Star, contentDescription = "Saved", tint = Color.White) },
-            label = null
-        )
-        NavigationBarItem(
-            selected = false,
-            onClick = { navController.navigate("search") },
-            icon = { Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White) },
-            label = null
-        )
-    }
-}
-
-@Composable
-fun DetailScreen(tmdbId: String, navController: NavController) {
-    var movie by remember { mutableStateOf<TmdbMovie?>(null) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(tmdbId) {
-        scope.launch {
-            try { movie = RetrofitClient.tmdb.movieDetail(tmdbId.toInt(), TmdbConfig.API_KEY) } catch (_: Exception) {}
+private fun PosterRow(items: List<TmdbMovie>, navController: NavController) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(items, key = { "${it.mediaType}-${it.id}" }) { movie ->
+            PosterCard(
+                movie = movie,
+                navController = navController,
+                modifier = Modifier.width(128.dp)
+            )
         }
     }
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A)).padding(16.dp)) {
-        Text(movie?.displayTitle ?: "Loading...", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(movie?.overview ?: "", color = Color(0xFFCCCCCC), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = { navController.navigate("player?url=https://vidly.pro/movie/$tmdbId") },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB829DD))
-        ) { Text("İzle", color = Color.White) }
+}
+
+@Composable
+private fun HomeLoadingRow() {
+    Column {
+        SectionHeader("Sizin İçin Önerilenler")
+        RowPlaceholder(height = 140.dp, cardWidth = 250.dp, landscape = true)
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Trend Diziler")
+        RowPlaceholder(height = 190.dp, cardWidth = 128.dp)
     }
 }
 
 @Composable
-fun SavedScreen(navController: NavController) {
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A)).padding(16.dp)) {
-        Text("Kaydedilenler", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-fun SearchScreen(navController: NavController) {
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
-    val scope = rememberCoroutineScope()
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A)).padding(16.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Ara") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = {
-                scope.launch {
-                    try { results = RetrofitClient.tmdb.searchMovie(query, TmdbConfig.API_KEY).results } catch (_: Exception) {}
-                }
-            },
-            modifier = Modifier.padding(top = 8.dp)
-        ) { Text("Ara") }
-        LazyColumn(modifier = Modifier.padding(top = 16.dp)) {
-            items(results) { m ->
-                Text(m.displayTitle, color = Color.White, modifier = Modifier.padding(8.dp).clickable { navController.navigate("detail/${m.id}") })
+private fun MaxDrawer(onClose: () -> Unit, onNavigate: (String) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(bottom = 32.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 16.dp, top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Kapat",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+
+        DrawerTitle("Diziler") { onNavigate("search?type=tv") }
+        DrawerTitle("Filmler") { onNavigate("search?type=movie") }
+        DrawerTitle("Öne Çıkanlar") { onNavigate("search?type=tv") }
+        DrawerTitle("Canlı Kanallar") { onNavigate("search?type=tv") }
+        DrawerTitle("Spor") { onNavigate("search?type=movie") }
+        DrawerTitle("Kategoriler") { }
+
+        DrawerSectionDivider()
+
+        TmdbGenres.categories.forEach { category ->
+            DrawerCategory(category.name) {
+                onNavigate("search?genre=${category.id}")
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            color = Color.White.copy(alpha = 0.12f)
+        )
+        Text(
+            text = "CineMax",
+            color = MaxColors.TextTertiary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+        )
     }
 }
