@@ -30,16 +30,6 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun CineMaxTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFB829DD),
-        secondary = Color(0xFF00D4FF),
-        background = Color(0xFF0A0A0A),
-        surface = Color(0xFF1A1A1A)
-    ), content = content)
-}
-
-@Composable
 fun CineMaxApp() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = "home") {

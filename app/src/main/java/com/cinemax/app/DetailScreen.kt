@@ -32,8 +32,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.Theaters
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Button
@@ -219,7 +219,7 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                         if (isTv) {
                             DetailAction(
                                 modifier = Modifier.weight(1f),
-                                icon = Icons.Filled.Theaters,
+                                icon = Icons.Filled.Movie,
                                 label = "Fragman"
                             ) { openTrailer() }
                         }
@@ -438,7 +438,7 @@ private fun DetailHero(
                 MetaBadge(age)
                 MetaBadge("HD")
                 Icon(
-                    imageVector = Icons.Filled.Subtitles,
+                    imageVector = Icons.Filled.ClosedCaption,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.9f),
                     modifier = Modifier.size(17.dp)
@@ -670,7 +670,7 @@ private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
                 ) {
                     MetaBadge(age)
                     Icon(
-                        imageVector = Icons.Filled.Subtitles,
+                        imageVector = Icons.Filled.ClosedCaption,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.8f),
                         modifier = Modifier.size(15.dp)
