@@ -48,8 +48,8 @@ fun HomeScreen(navController: NavController) {
             item {
                 HeroBanner(movie = movies.firstOrNull(), navController = navController)
             }
-            item { SectionRow(title = "Trending Movies", items = movies, navController = navController) }
-            item { SectionRow(title = "Popular TV Shows", items = tvShows, navController = navController) }
+            item { SectionRow(title = "Trend Filmler", items = movies, navController = navController) }
+            item { SectionRow(title = "Popüler Diziler", items = tvShows, navController = navController) }
         }
     }
 }
@@ -81,7 +81,7 @@ fun HeroBanner(movie: TmdbMovie?, navController: NavController) {
             Button(
                 onClick = { movie?.id?.let { navController.navigate("detail/$it") } },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB829DD))
-            ) { Text("Play", color = Color.White) }
+            ) { Text("İzle", color = Color.White) }
         }
     }
 }
@@ -168,14 +168,14 @@ fun DetailScreen(tmdbId: String, navController: NavController) {
         Button(
             onClick = { navController.navigate("player?url=https://vidly.pro/movie/$tmdbId") },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB829DD))
-        ) { Text("Play", color = Color.White) }
+        ) { Text("İzle", color = Color.White) }
     }
 }
 
 @Composable
 fun SavedScreen(navController: NavController) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A)).padding(16.dp)) {
-        Text("Saved", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Kaydedilenler", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -188,7 +188,7 @@ fun SearchScreen(navController: NavController) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search") },
+            label = { Text("Ara") },
             modifier = Modifier.fillMaxWidth()
         )
         Button(
@@ -198,7 +198,7 @@ fun SearchScreen(navController: NavController) {
                 }
             },
             modifier = Modifier.padding(top = 8.dp)
-        ) { Text("Search") }
+        ) { Text("Ara") }
         LazyColumn(modifier = Modifier.padding(top = 16.dp)) {
             items(results) { m ->
                 Text(m.displayTitle, color = Color.White, modifier = Modifier.padding(8.dp).clickable { navController.navigate("detail/${m.id}") })
