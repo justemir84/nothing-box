@@ -35,7 +35,27 @@ fun CineMaxApp() {
     NavHost(navController = navController, startDestination = "home") {
         composable("home") { HomeScreen(navController) }
         composable("saved") { SavedScreen(navController) }
-        composable("search") { SearchScreen(navController) }
+        composable(
+            route = "search?type={type}&genre={genre}",
+            arguments = listOf(
+                navArgument("type") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("genre") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStack ->
+            SearchScreen(
+                navController = navController,
+                type = backStack.arguments?.getString("type"),
+                genre = backStack.arguments?.getString("genre")
+            )
+        }
         composable("detail/{mediaType}/{tmdbId}") { backStack ->
             val type = backStack.arguments?.getString("mediaType") ?: "movie"
             val id = backStack.arguments?.getString("tmdbId") ?: ""
