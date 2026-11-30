@@ -40,7 +40,7 @@ interface TmdbApi {
 
 object TmdbConfig {
     // Replace with your TMDB API key (https://www.themoviedb.org/settings/api)
-    const val API_KEY = "YOUR_TMDB_API_KEY"
+    const val API_KEY = "71668ba32ee3af797a226c1db17bbf40"
     const val BASE_URL = "https://api.themoviedb.org/3/"
     const val IMAGE_BASE = "https://image.tmdb.org/t/p/"
 }
