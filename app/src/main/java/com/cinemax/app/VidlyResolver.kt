@@ -18,9 +18,9 @@ object VidlyResolver {
             if (!resp.isSuccessful) return null
             val html = resp.body?.string() ?: return null
             val re = if (path.startsWith("/movie"))
-                Regex("https?://[^\"'\\\\s]+/media/[^\"'\\\\s]+/index\\.m3u8", RegexOption.IGNORE_CASE)
+                Regex("https?://[^\"'\\s]+/media/[^\"'\\s]+/index\\.m3u8", RegexOption.IGNORE_CASE)
             else
-                Regex("https?://[^\"'\\\\s]+/tvshows/[^\"'\\\\s]+/index\\.m3u8", RegexOption.IGNORE_CASE)
+                Regex("https?://[^\"'\\s]+/tvshows/[^\"'\\s]+/index\\.m3u8", RegexOption.IGNORE_CASE)
             val m = re.find(html)
             m?.value?.trimEnd('\\')
         } catch (e: Exception) {
