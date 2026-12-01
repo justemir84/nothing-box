@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,24 +22,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,19 +46,11 @@ import coil.compose.AsyncImage
 
 @Composable
 fun SavedScreen(navController: NavController) {
-    var trending by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        try {
-            trending = RetrofitClient.tmdb.trendingAll(TmdbConfig.API_KEY).results
-                .filter { it.media_type == "movie" || it.media_type == "tv" || it.media_type == null }
-        } catch (_: Exception) {
-        }
-    }
-
+    // Her iki liste de boş başlar; yalnızca kullanıcı içerik ekledikçe dolar.
     val watchlist = Watchlist.items.toList()
-    val list = if (watchlist.isNotEmpty()) watchlist else trending
+    val list = if (selectedTab == 0) watchlist else emptyList()
 
     CineMaxScaffold(currentRoute = "saved", navController = navController) { _ ->
         Column(
@@ -70,11 +61,11 @@ fun SavedScreen(navController: NavController) {
             SavedTabs(selectedTab = selectedTab, onSelect = { selectedTab = it })
 
             if (list.isEmpty()) {
-                EmptySavedState()
+                EmptySavedState(tab = selectedTab)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp)
+                    contentPadding = PaddingValues(top = 22.dp, bottom = 100.dp)
                 ) {
                     items(
                         items = list,
@@ -99,8 +90,8 @@ private fun SavedHeader() {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(62.dp)
-            .padding(horizontal = 16.dp)
+            .height(92.dp)
+            .padding(start = 22.dp, end = 38.dp)
     ) {
         Text(
             text = "Favorilerim",
@@ -109,28 +100,43 @@ private fun SavedHeader() {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Center)
         )
-        UserAvatar(modifier = Modifier.align(Alignment.CenterEnd))
+        UserAvatar(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            size = 22.dp
+        )
     }
 }
 
 @Composable
 private fun SavedTabs(selectedTab: Int, onSelect: (Int) -> Unit) {
-    Column {
-        Row(modifier = Modifier.fillMaxWidth()) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            thickness = 1.5.dp,
+            color = Color.White.copy(alpha = 0.32f)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 22.dp, top = 4.dp)
+        ) {
             SavedTab(
                 text = "Listem",
                 selected = selectedTab == 0,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(IntrinsicSize.Max),
                 onClick = { onSelect(0) }
             )
+            Spacer(Modifier.width(8.dp))
             SavedTab(
                 text = "İzlemeye Devam Edin",
                 selected = selectedTab == 1,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(IntrinsicSize.Max),
                 onClick = { onSelect(1) }
             )
         }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
     }
 }
 
@@ -147,17 +153,17 @@ private fun SavedTab(
     ) {
         Text(
             text = text,
-            color = if (selected) Color.White else MaxColors.TextSecondary,
-            fontSize = 16.sp,
+            color = Color.White,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.dp)
+                .height(2.dp)
                 .background(if (selected) Color.White else Color.Transparent)
         )
     }
@@ -170,22 +176,21 @@ private fun SavedRow(
     showProgress: Boolean,
     index: Int
 ) {
-    val hasNewEpisode = !showProgress && index % 3 == 0
-    val isSeasonFinale = !showProgress && index % 4 == 1
+    val hasNewEpisode = !showProgress && movie.mediaType == "tv" && index % 3 == 0
+    val isSeasonFinale = !showProgress && movie.mediaType == "tv" && index % 4 == 1
     val progress = 0.2f + (movie.id % 60) / 100f
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { navController.navigate("detail/${movie.mediaType}/${movie.id}") }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 22.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(148.dp)
+                .width(146.dp)
                 .aspectRatio(16f / 9f)
-                .clip(MaxCardShape)
                 .background(MaxColors.SurfaceVariant)
         ) {
             AsyncImage(
@@ -195,28 +200,16 @@ private fun SavedRow(
                 modifier = Modifier.fillMaxSize()
             )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.25f),
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.55f)
-                        )
-                    )
-            )
-
             if (hasNewEpisode) {
                 Text(
                     text = "Yeni Bölüm",
                     color = Color.Black,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .background(Color.White)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
                 )
             }
 
@@ -224,12 +217,12 @@ private fun SavedRow(
                 Text(
                     text = "Sezon Finali",
                     color = Color.White,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
                 )
             }
 
@@ -246,7 +239,7 @@ private fun SavedRow(
             }
         }
 
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -258,17 +251,23 @@ private fun SavedRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = if (showProgress) {
-                    "S1 B${(movie.id % 8) + 1} • ${(movie.id % 40) + 8} dk kaldı"
-                } else {
-                    movie.year.ifEmpty { movie.mediaType.uppercase() }
-                },
-                color = MaxColors.TextSecondary,
-                fontSize = 13.sp,
-                maxLines = 1
-            )
+            if (showProgress) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "S1 B${(movie.id % 8) + 1} • ${(movie.id % 40) + 8} dk kaldı",
+                    color = MaxColors.TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            } else if (movie.mediaType == "movie" && movie.year.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = movie.year,
+                    color = Color(0xFFD0D0D0),
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
         }
 
         Icon(
@@ -276,39 +275,45 @@ private fun SavedRow(
             contentDescription = "Daha fazla",
             tint = Color.White,
             modifier = Modifier
-                .padding(start = 8.dp)
+                .padding(start = 4.dp, end = 8.dp)
                 .size(20.dp)
         )
     }
 }
 
 @Composable
-private fun EmptySavedState() {
+private fun EmptySavedState(tab: Int) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(horizontal = 40.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Filled.Bookmark,
+            imageVector = if (tab == 0) Icons.Filled.Bookmark else Icons.Filled.PlayArrow,
             contentDescription = null,
-            tint = MaxColors.TextTertiary,
-            modifier = Modifier.size(44.dp)
+            tint = Color.White.copy(alpha = 0.35f),
+            modifier = Modifier.size(40.dp)
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
-            text = "Listeniz henüz boş",
+            text = if (tab == 0) "Listeniz henüz boş" else "İzlemeye devam edin",
             color = Color.White,
-            fontSize = 18.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = "Bir film veya diziyi kaydederek burada toplayın.",
+            text = if (tab == 0) {
+                "Bir film veya diziyi Listem'e ekleyerek burada toplayın."
+            } else {
+                "İzlemeye başladığınız içerikler burada görünecek."
+            },
             color = MaxColors.TextSecondary,
-            fontSize = 14.sp
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center
         )
     }
 }
