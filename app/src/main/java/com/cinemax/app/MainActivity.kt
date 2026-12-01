@@ -19,6 +19,7 @@ import androidx.navigation.navArgument
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Watchlist.init(applicationContext)
         setContent {
             CineMaxTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0A0A)) {

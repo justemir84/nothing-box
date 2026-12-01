@@ -58,13 +58,42 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Uygulama içi (oturumluk) izleme listesi. */
+/** Kalıcı izleme listesi (SharedPreferences ile). */
 object Watchlist {
+    private const val PREFS = "cinemax_watchlist"
+    private const val KEY = "items"
+    private var prefs: android.content.SharedPreferences? = null
+    private val gson = com.google.gson.Gson()
+
     val items = mutableStateListOf<TmdbMovie>()
+
+    fun init(context: android.content.Context) {
+        prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        load()
+    }
+
+    private fun load() {
+        val json = prefs?.getString(KEY, null) ?: return
+        try {
+            val type = object : com.google.gson.reflect.TypeToken<List<TmdbMovie>>() {}.type
+            val list: List<TmdbMovie> = gson.fromJson(json, type) ?: emptyList()
+            items.clear()
+            items.addAll(list)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun save() {
+        try {
+            prefs?.edit()?.putString(KEY, gson.toJson(items.toList()))?.apply()
+        } catch (_: Exception) {
+        }
+    }
 
     fun toggle(movie: TmdbMovie) {
         val index = items.indexOfFirst { it.id == movie.id && it.mediaType == movie.mediaType }
         if (index >= 0) items.removeAt(index) else items.add(0, movie)
+        save()
     }
 
     fun contains(movie: TmdbMovie): Boolean =
