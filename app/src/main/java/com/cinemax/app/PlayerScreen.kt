@@ -1,5 +1,6 @@
 package com.cinemax.app
 
+import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,17 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PlayerScreen(vidlyPath: String, navController: androidx.navigation.NavController) {
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
+
+    // Force landscape while player is open
+    DisposableEffect(Unit) {
+        val prev = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            activity?.requestedOrientation = prev ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
     var streamUrl by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -62,10 +74,11 @@ fun PlayerScreen(vidlyPath: String, navController: androidx.navigation.NavContro
                 factory = {
                     PlayerView(context).apply {
                         player = exoPlayer
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                        useController = true
                     }
                 },
                 modifier = Modifier.fillMaxSize()
