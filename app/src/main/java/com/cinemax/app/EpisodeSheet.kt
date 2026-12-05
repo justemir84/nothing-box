@@ -89,7 +89,7 @@ fun EpisodeActionsHost(navController: NavController) {
     ModalBottomSheet(
         onDismissRequest = { EpisodeActions.dismiss() },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
         containerColor = Color(0xFF1C1C1C),
         contentColor = Color.White,
         tonalElevation = 0.dp,
@@ -114,13 +114,13 @@ private fun EpisodeSheetHandle() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 4.dp),
+            .padding(top = 10.dp, bottom = 3.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .width(48.dp)
-                .height(4.dp)
+                .width(34.dp)
+                .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(Color(0xFFC9C9C9))
         )
@@ -156,41 +156,41 @@ private fun EpisodeSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = 18.dp)
             .navigationBarsPadding()
     ) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
 
         if (request.showTitle.isNotBlank()) {
             Text(
                 text = request.showTitle.uppercase(Locale.getDefault()),
                 color = Color.White,
-                fontSize = 19.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Black
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
         Text(
             text = episode.name?.takeIf { it.isNotBlank() }
                 ?: "${episode.episode_number}. Bölüm",
             color = Color.White,
-            fontSize = 21.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Black
         )
 
         if (!episode.overview.isNullOrBlank()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = episode.overview,
                 color = Color(0xFFC7C7C7),
-                fontSize = 16.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 23.sp
+                lineHeight = 17.sp
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
         EpisodeSheetActionRow(
             icon = Icons.Filled.PlayArrow,
@@ -204,14 +204,14 @@ private fun EpisodeSheetContent(
             onClick = { show?.let { Watchlist.toggle(it) } }
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
 
         HorizontalDivider(
             thickness = 1.dp,
             color = Color.White.copy(alpha = 0.55f)
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(14.dp))
 
         EpisodeInfoSection(title = "Bölüm Sınıflandırma Bilgileri") {
             EpisodeBadgeRow(request.age)
@@ -259,7 +259,7 @@ private fun EpisodeSheetContent(
             }
         }
 
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -284,7 +284,7 @@ private fun EpisodeSheetActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(42.dp)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -292,13 +292,13 @@ private fun EpisodeSheetActionRow(
             imageVector = icon,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
             color = Color.White,
-            fontSize = 20.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -312,12 +312,12 @@ private fun EpisodeInfoSection(
     Text(
         text = title,
         color = Color.White,
-        fontSize = 19.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Black
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(6.dp))
     content()
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(14.dp))
 }
 
 @Composable
@@ -325,16 +325,16 @@ private fun EpisodeInfoText(text: String) {
     Text(
         text = text,
         color = Color(0xFFD8D8D8),
-        fontSize = 15.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 21.sp
+        lineHeight = 17.sp
     )
 }
 
 @Composable
 private fun EpisodeBadgeRow(age: String) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         EpisodeBadge("${age}+")
@@ -349,13 +349,13 @@ private fun EpisodeBadge(text: String) {
     Box(
         modifier = Modifier
             .border(1.2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             color = Color.White,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold
         )
     }

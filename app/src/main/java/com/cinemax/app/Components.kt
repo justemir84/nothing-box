@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,7 +36,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,15 +50,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Kalıcı izleme listesi (SharedPreferences ile). */
@@ -192,21 +198,40 @@ fun MaxTopBar(
 fun CineMaxScaffold(
     currentRoute: String,
     navController: NavController,
+    bottomBarOffsetFraction: Float = 0f,
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
         containerColor = MaxColors.Background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { MaxBottomBar(currentRoute = currentRoute, navController = navController) },
+        bottomBar = {
+            MaxBottomBar(
+                currentRoute = currentRoute,
+                navController = navController,
+                offsetFraction = bottomBarOffsetFraction
+            )
+        },
         content = content
     )
 }
 
 @Composable
-fun MaxBottomBar(currentRoute: String, navController: NavController) {
+fun MaxBottomBar(
+    currentRoute: String,
+    navController: NavController,
+    offsetFraction: Float = 0f
+) {
+    val barHeightPx = remember { mutableIntStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .onSizeChanged { barHeightPx.intValue = it.height }
+            .offset {
+                IntOffset(
+                    x = 0,
+                    y = (offsetFraction.coerceIn(0f, 1f) * barHeightPx.intValue).roundToInt()
+                )
+            }
             .background(Color.Black.copy(alpha = 0.80f))
             .navigationBarsPadding()
     ) {
@@ -217,7 +242,7 @@ fun MaxBottomBar(currentRoute: String, navController: NavController) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp),
+                .height(46.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BottomNavItem(
@@ -259,7 +284,7 @@ private fun BottomNavItem(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 34.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -271,7 +296,7 @@ private fun BottomNavItem(
 @Composable
 private fun HomeGlyph(selected: Boolean) {
     val color = if (selected) NavIconActive else NavIconInactive
-    Canvas(modifier = Modifier.size(26.dp)) {
+    Canvas(modifier = Modifier.size(18.dp)) {
         val s = size.minDimension
         val path = homePath(s)
         if (selected) {
@@ -281,7 +306,7 @@ private fun HomeGlyph(selected: Boolean) {
                 path = path,
                 color = color,
                 style = Stroke(
-                    width = 1.7.dp.toPx(),
+                    width = 1.2.dp.toPx(),
                     join = StrokeJoin.Round,
                     cap = StrokeCap.Round
                 )
@@ -294,7 +319,7 @@ private fun HomeGlyph(selected: Boolean) {
 @Composable
 private fun BookmarkGlyph(selected: Boolean) {
     val color = if (selected) NavIconActive else NavIconInactive
-    Canvas(modifier = Modifier.size(26.dp)) {
+    Canvas(modifier = Modifier.size(18.dp)) {
         val s = size.minDimension
         val path = bookmarkPath(s)
         if (selected) {
@@ -304,7 +329,7 @@ private fun BookmarkGlyph(selected: Boolean) {
                 path = path,
                 color = color,
                 style = Stroke(
-                    width = 1.7.dp.toPx(),
+                    width = 1.2.dp.toPx(),
                     join = StrokeJoin.Round,
                     cap = StrokeCap.Round
                 )
@@ -317,9 +342,9 @@ private fun BookmarkGlyph(selected: Boolean) {
 @Composable
 private fun SearchGlyph(selected: Boolean) {
     val color = if (selected) NavIconActive else NavIconInactive
-    Canvas(modifier = Modifier.size(26.dp)) {
+    Canvas(modifier = Modifier.size(18.dp)) {
         val s = size.minDimension
-        val stroke = 1.7.dp.toPx()
+        val stroke = 1.2.dp.toPx()
         val radius = s * 0.4175f
         val center = Offset(s * 0.4575f, s * 0.4575f)
         drawCircle(
@@ -429,8 +454,21 @@ private fun roundedPath(points: List<Offset>, radius: Float): Path {
 }
 
 private fun NavController.navigateTab(route: String) {
+    val current = currentDestination?.route.orEmpty()
+    if (current == route || current.startsWith("$route?")) return
+
+    if (route == "home") {
+        // Ana sayfa her zaman kök hedef: arama/detay gibi üstteki ekranları temizle.
+        if (popBackStack("home", inclusive = false)) return
+        navigate("home") {
+            popUpTo(graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+        return
+    }
+
     navigate(route) {
-        popUpTo("home") { saveState = true }
+        popUpTo(graph.startDestinationId) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }

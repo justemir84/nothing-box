@@ -75,7 +75,7 @@ fun ContentActionsSheetHost(navController: NavController) {
     ModalBottomSheet(
         onDismissRequest = { ContentActions.dismiss() },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
         containerColor = Color(0xFF191919),
         contentColor = Color.White,
         tonalElevation = 0.dp,
@@ -95,13 +95,13 @@ private fun SheetDragHandle() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 4.dp),
+            .padding(top = 10.dp, bottom = 3.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .width(42.dp)
-                .height(4.dp)
+                .width(34.dp)
+                .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(Color(0xFFC9C9C9))
         )
@@ -122,30 +122,30 @@ private fun ContentActionsSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 18.dp)
             .navigationBarsPadding()
     ) {
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         Text(
             text = movie.displayTitle.uppercase(Locale.getDefault()),
             color = Color.White,
-            fontSize = 20.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 24.sp
+            lineHeight = 18.sp
         )
 
         if (!movie.overview.isNullOrBlank()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = movie.overview,
                 color = Color(0xFFD0D0D0),
-                fontSize = 15.sp,
-                lineHeight = 22.sp
+                fontSize = 12.sp,
+                lineHeight = 17.sp
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
         SheetActionRow(
             label = if (saved) "Listemden Kaldır" else "Listeme Ekle",
@@ -154,7 +154,7 @@ private fun ContentActionsSheetContent(
                     imageVector = if (saved) Icons.Filled.Check else Icons.Filled.Add,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             },
             onClick = { Watchlist.toggle(movie) }
@@ -167,7 +167,7 @@ private fun ContentActionsSheetContent(
                     imageVector = Icons.Outlined.Share,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             },
             onClick = {
@@ -190,7 +190,7 @@ private fun ContentActionsSheetContent(
                     imageVector = Icons.Outlined.Info,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             },
             onClick = {
@@ -199,12 +199,12 @@ private fun ContentActionsSheetContent(
             }
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         HorizontalDivider(
             thickness = 1.dp,
             color = Color.White.copy(alpha = 0.22f)
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
 
         Text(
             text = if (movie.mediaType == "tv") {
@@ -213,13 +213,13 @@ private fun ContentActionsSheetContent(
                 "Bu filmi değerlendirin"
             },
             color = Color.White,
-            fontSize = 17.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -252,7 +252,7 @@ private fun ContentActionsSheetContent(
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -265,21 +265,21 @@ private fun SheetActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(42.dp)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(22.dp),
             contentAlignment = Alignment.Center
         ) {
             icon()
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
             color = Color.White,
-            fontSize = 18.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -303,13 +303,13 @@ private fun RatingAction(
             imageVector = if (selected) filled else outline,
             contentDescription = label,
             tint = Color.White,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = label,
             color = if (selected) Color.White else Color(0xFFEDEDED),
-            fontSize = 12.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             textAlign = TextAlign.Center
