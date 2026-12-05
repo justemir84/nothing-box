@@ -48,19 +48,32 @@ import coil.compose.AsyncImage
 fun SavedScreen(navController: NavController) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    // Her iki liste de boş başlar; yalnızca kullanıcı içerik ekledikçe dolar.
+    // Listem: kullanıcının kaydettiği içerikler.
+    // İzlemeye Devam Edin: gerçek oynatma ilerlemesi olan içerikler.
     val watchlist = Watchlist.items.toList()
-    val list = if (selectedTab == 0) watchlist else emptyList()
+    val continueWatching = WatchProgressStore.continueWatching()
+
+    val rows: List<SavedItem> = if (selectedTab == 0) {
+        watchlist.map { SavedItem(movie = it, showBadges = true) }
+    } else {
+        continueWatching.map {
+            SavedItem(
+                movie = it.toMovie(),
+                progress = it.fraction,
+                subtitle = it.continueLabel
+            )
+        }
+    }
 
     CineMaxScaffold(currentRoute = "saved", navController = navController) { _ ->
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            SavedHeader()
+            SavedHeader(onProfile = { navController.navigate("profile") })
 
             SavedTabs(selectedTab = selectedTab, onSelect = { selectedTab = it })
 
-            if (list.isEmpty()) {
+            if (rows.isEmpty()) {
                 EmptySavedState(tab = selectedTab)
             } else {
                 LazyColumn(
@@ -68,14 +81,16 @@ fun SavedScreen(navController: NavController) {
                     contentPadding = PaddingValues(top = 22.dp, bottom = 100.dp)
                 ) {
                     items(
-                        items = list,
-                        key = { "${it.mediaType}-${it.id}" }
-                    ) { movie ->
+                        items = rows,
+                        key = { "${it.movie.mediaType}-${it.movie.id}" }
+                    ) { row ->
                         SavedRow(
-                            movie = movie,
+                            movie = row.movie,
                             navController = navController,
-                            showProgress = selectedTab == 1,
-                            index = list.indexOf(movie)
+                            index = rows.indexOf(row),
+                            progress = row.progress,
+                            subtitle = row.subtitle,
+                            showBadges = row.showBadges
                         )
                     }
                 }
@@ -84,8 +99,15 @@ fun SavedScreen(navController: NavController) {
     }
 }
 
+private data class SavedItem(
+    val movie: TmdbMovie,
+    val progress: Float? = null,
+    val subtitle: String? = null,
+    val showBadges: Boolean = false
+)
+
 @Composable
-private fun SavedHeader() {
+private fun SavedHeader(onProfile: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -94,15 +116,17 @@ private fun SavedHeader() {
             .padding(start = 22.dp, end = 38.dp)
     ) {
         Text(
-            text = "Favorilerim",
+            text = "Listem",
             color = Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Center)
         )
-        UserAvatar(
+        ProfileAvatar(
+            profile = Profiles.selected,
+            size = 24.dp,
             modifier = Modifier.align(Alignment.CenterEnd),
-            size = 22.dp
+            onClick = onProfile
         )
     }
 }
@@ -129,7 +153,7 @@ private fun SavedTabs(selectedTab: Int, onSelect: (Int) -> Unit) {
                 modifier = Modifier.width(IntrinsicSize.Max),
                 onClick = { onSelect(0) }
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             SavedTab(
                 text = "İzlemeye Devam Edin",
                 selected = selectedTab == 1,
@@ -154,11 +178,11 @@ private fun SavedTab(
         Text(
             text = text,
             color = Color.White,
-            fontSize = 15.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp)
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 2.dp)
         )
         Box(
             modifier = Modifier
@@ -173,12 +197,13 @@ private fun SavedTab(
 private fun SavedRow(
     movie: TmdbMovie,
     navController: NavController,
-    showProgress: Boolean,
-    index: Int
+    index: Int,
+    progress: Float? = null,
+    subtitle: String? = null,
+    showBadges: Boolean = false
 ) {
-    val hasNewEpisode = !showProgress && movie.mediaType == "tv" && index % 3 == 0
-    val isSeasonFinale = !showProgress && movie.mediaType == "tv" && index % 4 == 1
-    val progress = 0.2f + (movie.id % 60) / 100f
+    val hasNewEpisode = showBadges && movie.mediaType == "tv" && index % 3 == 0
+    val isSeasonFinale = showBadges && movie.mediaType == "tv" && index % 4 == 1
 
     Row(
         modifier = Modifier
@@ -226,7 +251,7 @@ private fun SavedRow(
                 )
             }
 
-            if (showProgress) {
+            if (progress != null) {
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier
@@ -234,7 +259,7 @@ private fun SavedRow(
                         .fillMaxWidth()
                         .height(3.dp),
                     color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.3f)
+                    trackColor = Color.Transparent
                 )
             }
         }
@@ -251,10 +276,10 @@ private fun SavedRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (showProgress) {
+            if (subtitle != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "S1 B${(movie.id % 8) + 1} • ${(movie.id % 40) + 8} dk kaldı",
+                    text = subtitle,
                     color = MaxColors.TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1
@@ -270,14 +295,20 @@ private fun SavedRow(
             }
         }
 
-        Icon(
-            imageVector = Icons.Filled.MoreVert,
-            contentDescription = "Daha fazla",
-            tint = Color.White,
+        Box(
             modifier = Modifier
-                .padding(start = 4.dp, end = 8.dp)
-                .size(20.dp)
-        )
+                .padding(start = 4.dp, end = 2.dp)
+                .size(32.dp)
+                .clickable { ContentActions.show(movie) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = "Daha fazla",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

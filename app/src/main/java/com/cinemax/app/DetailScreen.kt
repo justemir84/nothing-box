@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,8 +40,6 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,8 +76,8 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
     var movie by remember { mutableStateOf<TmdbMovie?>(null) }
     var episodes by remember { mutableStateOf<List<TmdbEpisode>>(emptyList()) }
     var episodesLoading by remember { mutableStateOf(false) }
-    var selectedSeason by remember { mutableIntStateOf(1) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedSeason by rememberSaveable { mutableIntStateOf(1) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var liked by remember { mutableStateOf(false) }
 
     LaunchedEffect(mediaType, tmdbId) {
@@ -127,7 +127,34 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
         else (1..(movie?.number_of_seasons ?: 1)).toList()
     }
 
-    val playEpisode = episodes.firstOrNull()?.episode_number ?: 1
+    val numericId = tmdbId.toIntOrNull() ?: 0
+    val resume = if (numericId > 0) {
+        WatchProgressStore.entries
+            .filter {
+                it.mediaType == mediaType &&
+                    it.mediaId == numericId &&
+                    it.started &&
+                    !it.completed
+            }
+            .maxByOrNull { it.updatedAt }
+    } else {
+        null
+    }
+
+    LaunchedEffect(movie?.id, resume?.season) {
+        val resumeSeason = resume?.season
+        if (isTv && resumeSeason != null && resumeSeason > 0 && movie?.id != null) {
+            selectedSeason = resumeSeason
+        }
+    }
+
+    val resumeHere = resume?.takeIf { !isTv || it.season == selectedSeason }
+    val playEpisode = if (isTv) {
+        resumeHere?.episode ?: episodes.firstOrNull()?.episode_number ?: 1
+    } else {
+        1
+    }
+    val playProgress = resumeHere?.fraction
     val playLabel = if (isTv) "İzle: S$selectedSeason B$playEpisode" else "Şimdi İzle"
 
     fun openTrailer() {
@@ -167,50 +194,66 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Button(
-                        onClick = {
-                            val path = if (isTv) {
-                                "/tv/$tmdbId/$selectedSeason/$playEpisode"
-                            } else {
-                                "/movie/$tmdbId"
-                            }
-                            navController.navigate("player?path=$path")
-                        },
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
-                        shape = PageShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE8E8E8),
-                            contentColor = Color.Black
-                        )
+                            .clip(PageShape)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = playLabel,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black
-                        )
+                        Button(
+                            onClick = {
+                                val path = if (isTv) {
+                                    "/tv/$tmdbId/$selectedSeason/$playEpisode"
+                                } else {
+                                    "/movie/$tmdbId"
+                                }
+                                navController.navigate("player?path=$path")
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = PageShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFE8E8E8),
+                                contentColor = Color.Black
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = playLabel,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (playProgress != null && playProgress > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth(playProgress)
+                                    .height(3.dp)
+                                    .background(Color.Black.copy(alpha = 0.7f))
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(14.dp))
 
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.offset(x = (-14).dp)) {
                         DetailAction(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(90.dp),
                             icon = if (saved) Icons.Filled.Check else Icons.Filled.Add,
                             label = if (saved) "Listemde" else "Listem"
                         ) {
                             movie?.let { Watchlist.toggle(it) }
                         }
                         DetailAction(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(90.dp),
                             icon = if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                             label = "Değerlendir"
                         ) {
@@ -218,7 +261,7 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                         }
                         if (isTv) {
                             DetailAction(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.width(90.dp),
                                 icon = Icons.Filled.Movie,
                                 label = "Fragman"
                             ) { openTrailer() }
@@ -230,10 +273,10 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                     Text(
                         text = movie?.overview?.takeIf { it.isNotBlank() }
                             ?: "Bu içerik için özet bulunmuyor.",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 22.sp
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 16.sp
                     )
 
                     val genres = movie?.genres.orEmpty().map { it.name }.filter { it.isNotBlank() }
@@ -242,7 +285,7 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                         Text(
                             text = genres.joinToString("   "),
                             color = MaxColors.TextSecondary,
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -253,14 +296,14 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                             text = "4K UHD, HDR ve Dolby Atmos kullanılabilirliği plana ve cihaza bağlıdır.",
                             color = MaxColors.TextTertiary,
                             fontSize = 12.sp,
-                            lineHeight = 17.sp
+                            lineHeight = 16.sp
                         )
                     }
                 }
             }
 
             item {
-                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                     DetailTabs(
                         titles = tabs,
                         selected = selectedTab,
@@ -273,6 +316,7 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                 if (selectedTab == 0) {
                     item {
                         SeasonSelector(
+                            title = movie?.displayTitle ?: "Sezonlar",
                             seasonNumbers = seasonNumbers,
                             selected = selectedSeason,
                             onSelect = { selectedSeason = it }
@@ -286,8 +330,8 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                             Text(
                                 text = "Bu sezon için bölüm bulunamadı.",
                                 color = MaxColors.TextSecondary,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)
                             )
                         }
                     } else {
@@ -295,9 +339,24 @@ fun DetailScreen(mediaType: String, tmdbId: String, navController: NavController
                             EpisodeRow(
                                 episode = episode,
                                 age = age,
+                                progress = WatchProgressStore.forEpisode(
+                                    numericId,
+                                    selectedSeason,
+                                    episode.episode_number
+                                )?.takeIf { it.started }?.fraction,
                                 onClick = {
                                     navController.navigate(
                                         "player?path=/tv/$tmdbId/$selectedSeason/${episode.episode_number}"
+                                    )
+                                },
+                                onMoreClick = {
+                                    EpisodeActions.show(
+                                        showTitle = movie?.displayTitle ?: "",
+                                        showId = tmdbId,
+                                        show = movie,
+                                        episode = episode,
+                                        season = selectedSeason,
+                                        age = age
                                     )
                                 }
                             )
@@ -397,7 +456,7 @@ private fun DetailHero(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             if (isTv) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -446,7 +505,7 @@ private fun DetailHero(
                 Text(
                     text = heroMeta(movie, isTv),
                     color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -491,20 +550,20 @@ private fun DetailAction(
         modifier = modifier
             .clip(PageShape)
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = Color.White,
-            modifier = Modifier.size(25.dp)
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -522,8 +581,9 @@ private fun DetailTabs(titles: List<String>, selected: Int, onSelect: (Int) -> U
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(22.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(34.dp)
         ) {
             titles.forEachIndexed { index, title ->
                 val isSelected = index == selected
@@ -536,7 +596,7 @@ private fun DetailTabs(titles: List<String>, selected: Int, onSelect: (Int) -> U
                     Text(
                         text = title,
                         color = if (isSelected) Color.White else Color.White.copy(alpha = 0.7f),
-                        fontSize = 15.sp,
+                        fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -555,26 +615,32 @@ private fun DetailTabs(titles: List<String>, selected: Int, onSelect: (Int) -> U
 
 @Composable
 private fun SeasonSelector(
+    title: String,
     seasonNumbers: List<Int>,
     selected: Int,
     onSelect: (Int) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(6.dp))
                 .background(MaxColors.SurfaceVariant)
-                .clickable { expanded = true }
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .clickable {
+                    SeasonPicker.show(
+                        title = title,
+                        seasons = seasonNumbers,
+                        selected = selected,
+                        onSelect = onSelect
+                    )
+                }
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "$selected. Sezon",
                 color = Color.White,
-                fontSize = 19.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
@@ -582,46 +648,30 @@ private fun SeasonSelector(
                 imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = "Sezon seç",
                 tint = Color.White,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(22.dp)
             )
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaxColors.SurfaceVariant)
-        ) {
-            seasonNumbers.forEach { number ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = "$number. Sezon",
-                            color = Color.White,
-                            fontWeight = if (number == selected) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(number)
-                    }
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
+private fun EpisodeRow(
+    episode: TmdbEpisode,
+    age: String,
+    progress: Float? = null,
+    onClick: () -> Unit,
+    onMoreClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
-                    .width(148.dp)
+                    .width(130.dp)
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(3.dp))
                     .background(MaxColors.SurfaceVariant)
@@ -648,17 +698,27 @@ private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(6.dp)
-                        .size(24.dp)
+                        .size(20.dp)
                 )
+
+                if (progress != null && progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth(progress)
+                            .height(3.dp)
+                            .background(Color.White)
+                    )
+                }
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(11.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${episode.episode_number}. ${episode.name ?: ""}",
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -673,14 +733,14 @@ private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
                         imageVector = Icons.Filled.ClosedCaption,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     val runtime = formatRuntime(episode.runtime)
                     if (runtime != null) {
                         Text(
                             text = runtime,
                             color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp
+                            fontSize = 11.sp
                         )
                     }
                     val year = episode.air_date?.take(4).orEmpty()
@@ -688,20 +748,23 @@ private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
                         Text(
                             text = year,
                             color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp
+                            fontSize = 11.sp
                         )
                     }
                 }
             }
 
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Daha fazla",
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(18.dp)
-            )
+            IconButton(
+                onClick = onMoreClick,
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "Bölüm hakkında daha fazla",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
 
         if (!episode.overview.isNullOrBlank()) {
@@ -709,8 +772,8 @@ private fun EpisodeRow(episode: TmdbEpisode, age: String, onClick: () -> Unit) {
             Text(
                 text = episode.overview ?: "",
                 color = Color.White.copy(alpha = 0.92f),
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(end = 26.dp)
@@ -725,14 +788,14 @@ private fun SimilarRow(movies: List<TmdbMovie>, navController: NavController) {
         Text(
             text = "Benzer içerik bulunamadı.",
             color = MaxColors.TextSecondary,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+            fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
         )
         return
     }
 
     LazyRow(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(movies) { item ->
@@ -750,7 +813,7 @@ private fun DetailsTab(movie: TmdbMovie?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DetailInfoRow("Durum", movie?.status ?: "—")
@@ -779,13 +842,13 @@ private fun DetailInfoRow(label: String, value: String) {
         Text(
             text = label,
             color = MaxColors.TextSecondary,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             modifier = Modifier.width(130.dp)
         )
         Text(
             text = value,
             color = Color.White,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )

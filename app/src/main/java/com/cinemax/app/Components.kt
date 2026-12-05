@@ -137,7 +137,12 @@ fun UserAvatar(modifier: Modifier = Modifier, size: Dp = 30.dp) {
 }
 
 @Composable
-fun MaxTopBar(onMenu: () -> Unit, modifier: Modifier = Modifier) {
+fun MaxTopBar(
+    onMenu: () -> Unit,
+    onNotifications: () -> Unit,
+    onProfile: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -165,7 +170,7 @@ fun MaxTopBar(onMenu: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(2.dp))
             CineMaxLogo()
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { }) {
+            IconButton(onClick = onNotifications) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Bildirimler",
@@ -174,7 +179,11 @@ fun MaxTopBar(onMenu: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
             Spacer(Modifier.width(4.dp))
-            UserAvatar()
+            ProfileAvatar(
+                profile = Profiles.selected,
+                size = 32.dp,
+                onClick = onProfile
+            )
         }
     }
 }
@@ -221,7 +230,7 @@ fun MaxBottomBar(currentRoute: String, navController: NavController) {
 
             BottomNavItem(
                 modifier = Modifier.weight(1f),
-                label = "Favorilerim",
+                label = "Listem",
                 onClick = { navController.navigateTab("saved") }
             ) {
                 BookmarkGlyph(selected = currentRoute == "saved")
@@ -432,7 +441,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
         color = MaxColors.TextPrimary,
-        fontSize = 19.sp,
+        fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.1.sp,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
@@ -476,15 +485,20 @@ fun LandscapeCard(
         }
 
         if (showMenu) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Daha fazla",
-                tint = Color.White,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(18.dp)
-            )
+                    .size(32.dp)
+                    .clickable { ContentActions.show(movie) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "Daha fazla",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -511,15 +525,20 @@ fun PosterCard(
             modifier = Modifier.fillMaxSize()
         )
         if (showMenu) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Daha fazla",
-                tint = Color.White,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(18.dp)
-            )
+                    .size(32.dp)
+                    .clickable { ContentActions.show(movie) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "Daha fazla",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -565,7 +584,9 @@ fun RowPlaceholder(height: Dp, cardWidth: Dp, landscape: Boolean = false) {
 @Composable
 fun DrawerSectionDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier = Modifier
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 18.dp)
+            .fillMaxWidth(0.52f),
         color = Color.White.copy(alpha = 0.22f)
     )
 }
@@ -575,14 +596,14 @@ fun DrawerTitle(text: String, onClick: () -> Unit = {}) {
     Text(
         text = text,
         color = Color.White,
-        fontSize = 22.sp,
+        fontSize = 19.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 15.dp)
     )
 }
 
@@ -591,11 +612,11 @@ fun DrawerCategory(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         color = Color.White,
-        fontSize = 17.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 11.dp)
+            .padding(horizontal = 20.dp, vertical = 15.dp)
     )
 }

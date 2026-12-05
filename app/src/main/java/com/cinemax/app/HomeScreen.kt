@@ -58,12 +58,55 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 
+private data class HomeCategory(
+    val title: String,
+    val genres: String? = null,
+    val keywords: String? = null,
+    val companies: String? = null,
+    val minVotes: Int? = null,
+    val tvGenres: String? = null,
+    val tvKeywords: String? = null,
+    val tvMinVotes: Int? = null
+)
+
+private object HomeCategories {
+    val all = listOf(
+        HomeCategory(
+            "Drama",
+            genres = "18",
+            minVotes = 100,
+            tvGenres = "18",
+            tvMinVotes = 100
+        ),
+        HomeCategory(
+            "Uzay Yolculuğu",
+            genres = "878",
+            keywords = "3801",
+            minVotes = 50,
+            tvGenres = "10765",
+            tvKeywords = "9882",
+            tvMinVotes = 20
+        ),
+        HomeCategory(
+            "Bolca Kahkaha",
+            genres = "35",
+            minVotes = 100,
+            tvGenres = "35",
+            tvMinVotes = 100
+        ),
+        HomeCategory("Warner Bros. Filmleri", companies = "174", minVotes = 50)
+    )
+}
+
 @Composable
 fun HomeScreen(navController: NavController) {
     var movies by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
     var tvShows by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
     var popularMovies by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
     var popularTv by remember { mutableStateOf<List<TmdbMovie>>(emptyList()) }
+    var categoryRows by remember {
+        mutableStateOf<List<Pair<String, List<TmdbMovie>>>>(emptyList())
+    }
 
     var drawerOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
@@ -89,6 +132,45 @@ fun HomeScreen(navController: NavController) {
         } catch (e: Exception) {
             android.util.Log.e("CineMax", "popularTv failed", e)
         }
+        HomeCategories.all.forEach { category ->
+            try {
+                val movieResults = RetrofitClient.tmdb.discoverMovies(
+                    apiKey = TmdbConfig.API_KEY,
+                    genres = category.genres,
+                    keywords = category.keywords,
+                    companies = category.companies,
+                    minVotes = category.minVotes
+                ).results
+
+                val tvResults = if (category.tvGenres != null) {
+                    runCatching {
+                        RetrofitClient.tmdb.discoverTv(
+                            apiKey = TmdbConfig.API_KEY,
+                            genres = category.tvGenres,
+                            keywords = category.tvKeywords,
+                            minVotes = category.tvMinVotes
+                        ).results
+                    }.getOrElse { emptyList() }
+                } else {
+                    emptyList()
+                }
+
+                // Film ve dizileri dönüşümlü olarak birleştir.
+                val merged = buildList<TmdbMovie> {
+                    val max = maxOf(movieResults.size, tvResults.size)
+                    for (index in 0 until max) {
+                        movieResults.getOrNull(index)?.let { add(it) }
+                        tvResults.getOrNull(index)?.let { add(it) }
+                    }
+                }.distinctBy { "${it.mediaType}-${it.id}" }
+
+                if (merged.isNotEmpty()) {
+                    categoryRows = categoryRows + (category.title to merged)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("CineMax", "${category.title} failed", e)
+            }
+        }
     }
 
     val heroItems = remember(movies, tvShows) {
@@ -104,11 +186,7 @@ fun HomeScreen(navController: NavController) {
             .take(12)
     }
 
-    val continueWatching = remember(movies, tvShows) {
-        (movies.drop(3) + tvShows.drop(3))
-            .distinctBy { "${it.mediaType}-${it.id}" }
-            .take(10)
-    }
+    val continueWatching = WatchProgressStore.continueWatching()
 
     Box(modifier = Modifier.fillMaxSize()) {
         CineMaxScaffold(currentRoute = "home", navController = navController) { _ ->
@@ -147,13 +225,12 @@ fun HomeScreen(navController: NavController) {
                         ) {
                             items(
                                 continueWatching,
-                                key = { "devam-${it.mediaType}-${it.id}" }
-                            ) { movie ->
-                                val progress = 0.25f + (movie.id % 55) / 100f
+                                key = { "devam-${it.key}" }
+                            ) { entry ->
                                 LandscapeCard(
-                                    movie = movie,
+                                    movie = entry.toMovie(),
                                     navController = navController,
-                                    progress = progress
+                                    progress = entry.fraction
                                 )
                             }
                         }
@@ -178,6 +255,25 @@ fun HomeScreen(navController: NavController) {
                     item { SectionHeader("Yeni Çıkanlar") }
                     item {
                         PosterRow(items = popularTv, navController = navController)
+                    }
+                }
+
+                categoryRows.forEach { (title, items) ->
+                    if (items.isNotEmpty()) {
+                        item(key = "category-header-$title") { SectionHeader(title) }
+                        item(key = "category-row-$title") {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(items, key = { "cat-${it.id}" }) { movie ->
+                                    LandscapeCard(
+                                        movie = movie,
+                                        navController = navController
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -295,7 +391,11 @@ private fun HeroSection(
             }
         }
 
-        MaxTopBar(onMenu = onMenu)
+        MaxTopBar(
+            onMenu = onMenu,
+            onNotifications = { navController.navigate("updates") },
+            onProfile = { navController.navigate("profile") }
+        )
     }
 }
 
@@ -466,7 +566,7 @@ private fun MaxDrawer(onClose: () -> Unit, onNavigate: (String) -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
 
         DrawerTitle("Diziler") { onNavigate("search?type=tv") }
         DrawerTitle("Filmler") { onNavigate("search?type=movie") }

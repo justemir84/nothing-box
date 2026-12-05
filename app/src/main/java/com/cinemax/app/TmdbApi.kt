@@ -30,6 +30,40 @@ data class TmdbEpisode(
 
 data class TmdbSeasonDetail(val episodes: List<TmdbEpisode> = emptyList())
 
+data class TmdbCreator(
+    val id: Int = 0,
+    val name: String? = null
+)
+
+data class TmdbAggregateRole(
+    val character: String? = null,
+    val episode_count: Int? = null
+)
+
+data class TmdbAggregateCast(
+    val id: Int = 0,
+    val name: String? = null,
+    val order: Int? = null,
+    val roles: List<TmdbAggregateRole>? = null
+)
+
+data class TmdbAggregateJob(
+    val job: String? = null,
+    val episode_count: Int? = null
+)
+
+data class TmdbAggregateCrew(
+    val id: Int = 0,
+    val name: String? = null,
+    val department: String? = null,
+    val jobs: List<TmdbAggregateJob>? = null
+)
+
+data class TmdbAggregateCredits(
+    val cast: List<TmdbAggregateCast> = emptyList(),
+    val crew: List<TmdbAggregateCrew> = emptyList()
+)
+
 data class TmdbVideo(
     val id: String? = null,
     val key: String? = null,
@@ -79,7 +113,9 @@ data class TmdbMovie(
     val status: String? = null,
     val original_language: String? = null,
     val release_dates: TmdbReleaseDates? = null,
-    val content_ratings: TmdbContentRatings? = null
+    val content_ratings: TmdbContentRatings? = null,
+    val created_by: List<TmdbCreator>? = null,
+    val aggregate_credits: TmdbAggregateCredits? = null
 ) {
     val displayTitle: String get() = title ?: name ?: "Bilinmeyen"
     val year: String get() = (release_date ?: first_air_date ?: "").take(4)
@@ -163,6 +199,32 @@ interface TmdbApi {
         @Query("language") lang: String = "tr-TR"
     ): TmdbResponse
 
+    @GET("discover/movie")
+    suspend fun discoverMovies(
+        @Query("api_key") apiKey: String,
+        @Query("language") lang: String = "tr-TR",
+        @Query("with_genres") genres: String? = null,
+        @Query("with_keywords") keywords: String? = null,
+        @Query("with_companies") companies: String? = null,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("vote_count.gte") minVotes: Int? = null,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1
+    ): TmdbResponse
+
+    @GET("discover/tv")
+    suspend fun discoverTv(
+        @Query("api_key") apiKey: String,
+        @Query("language") lang: String = "tr-TR",
+        @Query("with_genres") genres: String? = null,
+        @Query("with_keywords") keywords: String? = null,
+        @Query("with_companies") companies: String? = null,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("vote_count.gte") minVotes: Int? = null,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1
+    ): TmdbResponse
+
     @GET("movie/{id}")
     suspend fun movieDetail(
         @Path("id") id: Int,
@@ -176,7 +238,7 @@ interface TmdbApi {
         @Path("id") id: Int,
         @Query("api_key") apiKey: String,
         @Query("language") lang: String = "tr-TR",
-        @Query("append_to_response") append: String = "videos,similar,content_ratings"
+        @Query("append_to_response") append: String = "videos,similar,content_ratings,aggregate_credits"
     ): TmdbMovie
 
     @GET("tv/{id}/season/{seasonNumber}")
